@@ -125,6 +125,12 @@ assets/icons/            app icons
   or story written for the child's age band. Daily plan, stars and badges,
   read-aloud for toddlers, and a parent area with progress, a card library and
   backups. Hebrew, RTL, offline. Live at `/lifemap/`.
+- **🏁 [Drift Garage](drift/)** — `drift/` — a free notebook for a drifting game:
+  keep a garage of your own cars, list the parts fitted and still to buy, design each
+  car's look in a paint booth, and write tune sheets (pressures, camber, suspension,
+  gearing) that you can compare side by side. The tune sheet's fields are editable so
+  it can match any game's tuning screen. Offline, installable, backups and share
+  codes. Not connected to any game. Live at `/drift/`.
 - **🌊 OlaKai** — `olakai/` — live surf cams.
 
 ## Publish a shareable link (GitHub Pages)
