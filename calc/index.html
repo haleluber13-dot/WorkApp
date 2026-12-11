@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MoneyCalc — calculator with live currency exchange</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A calculator and a currency exchanger in one: type any sum and see it in every currency you care about, at live exchange rates.">
+<meta name="theme-color" content="#f2f0ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1110" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MoneyCalc">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app" id="app" data-mode="fx">
+
+  <header class="bar">
+    <h1 class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      MoneyCalc
+    </h1>
+    <div class="tabs" role="tablist" aria-label="View">
+      <button type="button" role="tab" data-mode="fx" aria-selected="true">Exchange</button>
+      <button type="button" role="tab" data-mode="calc" aria-selected="false">Calculator</button>
+    </div>
+    <button type="button" class="status" id="status" data-tone="load" title="Refresh exchange rates">
+      <span class="status__dot" aria-hidden="true"></span>
+      <span id="statusText">Loading rates…</span>
+    </button>
+  </header>
+
+  <section class="pane fx" id="fx" aria-label="Currencies">
+    <ul class="rows" id="rows"></ul>
+    <button type="button" class="add" id="add">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      Add currency
+    </button>
+    <p class="note" id="note"></p>
+  </section>
+
+  <section class="pane tape" id="tape" aria-label="History">
+    <div class="tape__head">
+      <h2>History</h2>
+      <button type="button" id="tapeClear" hidden>Clear</button>
+    </div>
+    <ol class="tape__list" id="tapeList"></ol>
+    <p class="tape__empty" id="tapeEmpty">Sums you finish with <b>=</b> are kept here. Tap one to use its answer again.</p>
+  </section>
+
+  <section class="display" aria-label="Display">
+    <div class="display__line">
+      <span class="display__cur" id="displayCur"></span>
+      <button type="button" class="display__main" id="main" aria-live="polite" title="Copy">0</button>
+    </div>
+    <div class="display__sub" id="sub"></div>
+    <button type="button" class="display__quick" id="quick" hidden></button>
+  </section>
+
+  <section class="keys" id="keys" aria-label="Keypad">
+    <button type="button" class="key key--fn key--clear" data-key="clear" aria-label="Clear">AC</button>
+    <button type="button" class="key key--fn" data-key="paren" aria-label="Parenthesis">( )</button>
+    <button type="button" class="key key--fn" data-key="%" aria-label="Percent">%</button>
+    <button type="button" class="key key--op" data-key="/" aria-label="Divide">÷</button>
+    <button type="button" class="key" data-key="7">7</button>
+    <button type="button" class="key" data-key="8">8</button>
+    <button type="button" class="key" data-key="9">9</button>
+    <button type="button" class="key key--op" data-key="*" aria-label="Multiply">×</button>
+    <button type="button" class="key" data-key="4">4</button>
+    <button type="button" class="key" data-key="5">5</button>
+    <button type="button" class="key" data-key="6">6</button>
+    <button type="button" class="key key--op" data-key="-" aria-label="Minus">−</button>
+    <button type="button" class="key" data-key="1">1</button>
+    <button type="button" class="key" data-key="2">2</button>
+    <button type="button" class="key" data-key="3">3</button>
+    <button type="button" class="key key--op" data-key="+" aria-label="Plus">+</button>
+    <button type="button" class="key" data-key="0">0</button>
+    <button type="button" class="key" data-key="." id="keyDot" aria-label="Decimal point">.</button>
+    <button type="button" class="key key--fn" data-key="back" aria-label="Delete last">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7 6-7zM12 9.5l5 5M17 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" class="key key--eq" data-key="=" aria-label="Equals">=</button>
+  </section>
+</div>
+
+<dialog class="picker" id="picker" aria-labelledby="pickerTitle">
+  <div class="picker__head">
+    <h2 id="pickerTitle">Choose a currency</h2>
+    <button type="button" class="picker__close" id="pickerClose" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <input type="search" id="pickerSearch" class="picker__search" placeholder="Search — dollar, EUR, Japan…" aria-label="Search currencies" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <ul class="picker__list" id="pickerList"></ul>
+  <p class="picker__empty" id="pickerEmpty" hidden>No currency matches that.</p>
+  <button type="button" class="picker__remove" id="pickerRemove" hidden></button>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<noscript><p style="padding:20px">MoneyCalc needs JavaScript.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

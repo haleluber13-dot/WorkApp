@@ -125,6 +125,10 @@ assets/icons/            app icons
   or story written for the child's age band. Daily plan, stars and badges,
   read-aloud for toddlers, and a parent area with progress, a card library and
   backups. Hebrew, RTL, offline. Live at `/lifemap/`.
+- **🧮 [MoneyCalc](calc/)** — `calc/` — a calculator and a currency exchanger sharing
+  one keypad. Type any sum and see the answer in every currency on your list at once,
+  at live exchange rates that refresh every minute (with a daily table as a cross-check
+  and an offline copy). History tape, percent and brackets, light and dark. Live at `/calc/`.
 - **🌊 OlaKai** — `olakai/` — live surf cams.
 
 ## Publish a shareable link (GitHub Pages)
