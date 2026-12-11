@@ -478,6 +478,8 @@
           ${ev("time", "Time attack", esc(trackName) + " · three laps against your own ghost", b("time:" + p.track, "time"))}
           ${ev("drag", "Drag race", "The Strip · 400 m, reaction and shift timing, " + diffName.toLowerCase() + " rival", b("drag", "drag"))}
         </div>
+        <div class="pick"><span class="pick__l" id="pick-view">View</span><div class="opts" role="group" aria-labelledby="pick-view">${[["3d", "3D chase"], ["top", "Top-down"]].map((v) => `<button class="chip ${p.view === v[0] ? "is-on" : ""}" data-act="drive-view" data-id="${v[0]}" aria-pressed="${p.view === v[0]}">${v[1]}</button>`).join("")}</div></div>
+        <p class="hint">${p.view === "3d" ? "From behind the car, in 3D. Turn the phone sideways for a wider view. If 3D cannot run on this device the top-down view is used." : "From above, the lighter option for an older phone. The drag race is seen from the side."}</p>
         <div class="row row--plain"><label class="row__main" for="drive-sound"><span class="row__title">Sound</span><span class="row__sub">Engine and tire noise while you drive</span></label><label class="switch"><input type="checkbox" id="drive-sound" data-on="drive-sound" ${p.sound ? "checked" : ""}><span></span></label></div>
       </section>
       <section class="panel panel--quiet"><p class="hint">Driving here is Drift Garage's own game. The handling comes from this app's model of your car and tune, so a setup that feels right here is not a prediction of how it will behave in the game you play. Records are kept per car.</p></section>

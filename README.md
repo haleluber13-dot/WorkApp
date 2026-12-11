@@ -130,7 +130,7 @@ assets/icons/            app icons
   car's look in a paint booth, and write tune sheets (pressures, camber, suspension,
   gearing) that you can compare side by side. The tune sheet's fields are editable so
   it can match any game's tuning screen. A Drive tab lets you take each car out in the
-  app's own top-down driving game: free drift, a scored drift run, a race against
+  app's own 3D driving game (chase camera, cars built from your designs): free drift, a scored drift run, a race against
   rivals, time attack with a ghost, and a drag strip. Offline, installable, backups and
   share codes. Not connected to any game. Live at `/drift/`.
 - **🌊 OlaKai** — `olakai/` — live surf cams.

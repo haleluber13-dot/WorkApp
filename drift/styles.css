@@ -348,7 +348,8 @@ input[type="range"] { width: 100%; height: 36px; margin: 0; accent-color: var(--
 body[data-view="play"] .appbar { display: none; }
 body[data-view="play"] .view { overflow: hidden; }
 .play { position: absolute; inset: 0; overflow: hidden; background: #1d2a22; color: #f4f4f0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.play__cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.play__cv, .play__gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.play__cv[hidden], .play__gl[hidden] { display: none; }
 .hud { position: absolute; inset: 0; pointer-events: none; padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)); }
 .hud > * { position: absolute; }
 .hud__pause { pointer-events: auto; top: max(10px, env(safe-area-inset-top, 0px)); left: max(10px, env(safe-area-inset-left, 0px)); width: 44px; height: 44px; border-radius: 10px; background: rgba(10, 12, 16, .62); color: #fff; font-size: 13px; letter-spacing: 1px; }

@@ -90,6 +90,7 @@
     if (!TR.CIRCUITS.includes(p.track)) p.track = TR.CIRCUITS[0];
     if (!DIFF[p.diff]) p.diff = "med";
     p.sound = p.sound !== false; p.tunes = p.tunes && typeof p.tunes === "object" ? p.tunes : {};
+    p.view = p.view === "top" ? "top" : "3d";
     return p;
   }
   function setPref(k, v) { const p = prefs(); p[k] = v; DG.ls.set(PREF, JSON.stringify(p)); return p; }
@@ -167,6 +168,7 @@
     const p = prefs(); Snd.on = p.sound;
     el.innerHTML = `
       <canvas class="play__cv" aria-label="${esc(M.name)} on ${esc(T.name)}"></canvas>
+      <canvas class="play__gl" aria-label="${esc(M.name)} on ${esc(T.name)}" hidden></canvas>
       <div class="hud">
         <button type="button" class="hud__pause" data-g="pause" aria-label="Pause">❚❚</button>
         <div class="hud__top" id="hud-top"></div>
@@ -185,7 +187,7 @@
       <div class="gover" id="over" hidden></div>`;
     const cv = el.querySelector(".play__cv");
     G = {
-      el, cv, ctx: cv.getContext("2d"), route, mode, M, T, car, tune, hooks: hooks || {},
+      el, cv, gl: el.querySelector(".play__gl"), view: p.view, stage: null, ctx: cv.getContext("2d"), route, mode, M, T, car, tune, hooks: hooks || {},
       S: SIM.setup(car, tune), look: car.look, diff: DIFF[route.diff] ? route.diff : "med",
       keys: {}, touch: { steer: 0, gas: 0, brake: 0, hand: 0, used: false }, kSteer: 0,
       $: (id) => el.querySelector("#" + id), frame: 0, raf: 0, last: 0, acc: 0, alive: true, off: [],
@@ -196,8 +198,40 @@
     listen();
     fit();
     showReady();
+    if (G.view === "3d") start3d();
     G.raf = requestAnimationFrame(loop);
   }
+
+  /* ---------- the 3D view: fetched when first wanted, and the top view carries on if it cannot run ---------- */
+  function start3d() {
+    const me = G, V = DG.v3;
+    if (!V) return no3d(false);
+    if (me.stage) { show3d(true); return; }
+    if (me.loading3d) return;
+    me.loading3d = true;
+    V.load().then(() => {
+      me.loading3d = false;
+      if (G !== me || !me.alive || me.view !== "3d") return;
+      const st = V.create(me.gl);
+      if (me.T.arena) st.lot(me.T); else st.circuit(me.T, { zones: !!me.M.drift });
+      me.cars3 = { me: st.car(me.look), rivals: me.rivals.map((r) => st.car(r.look)), ghost: null, ghostKey: "" };
+      me.stage = st; show3d(true);
+    }).catch(() => { me.loading3d = false; if (G === me) no3d(false); });
+  }
+  function show3d(on) { G.gl.hidden = !on; G.cv.hidden = on; fit(); }
+  function no3d(slow) {
+    if (G.stage) { try { G.stage.dispose(); } catch (e) { /* fine */ } G.stage = null; }
+    G.view = "top"; G.failed3d = true; show3d(false);
+    if (slow) setPref("view", "top");                 // do not put this phone through it again; the Drive screen can switch back
+    say(slow ? "3D is too slow on this device, so the view is now top-down" : "The 3D view cannot run here, so this is the top view", 3.5);
+  }
+  function setView(v) {
+    if (G.failed3d) return;
+    G.view = v; setPref("view", v);
+    if (v === "3d") start3d(); else show3d(false);
+  }
+  const using3d = () => !!(G.stage && G.view === "3d");
+  const touchUi = () => G.el.classList.contains("has-touch") || !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
 
   function buildWorld() {
     const T = G.T;
@@ -297,6 +331,7 @@
       else if (a === "restart") { hideOver(); reset(); begin(); }
       else if (a === "rescue") { resume(); rescue(); }
       else if (a === "sound") { Snd.on = !Snd.on; setPref("sound", Snd.on); if (Snd.on) Snd.init(); else Snd.quiet(); b.textContent = "Sound: " + (Snd.on ? "on" : "off"); b.setAttribute("aria-pressed", Snd.on); }
+      else if (a === "view") { setView(G.view === "3d" ? "top" : "3d"); b.textContent = viewLabel(); }
       else if (a === "log") addToLog(b);
       else if (a === "quit") { const h = G.hooks; if (h.onQuit) h.onQuit(); }
     });
@@ -317,11 +352,14 @@
     G.W = Math.max(200, r.width); G.H = Math.max(200, r.height); G.dpr = dpr;
     G.cv.width = Math.round(G.W * dpr); G.cv.height = Math.round(G.H * dpr);
     G.base = Math.max(6.5, Math.min(G.W / 36, G.H / 78));
+    if (G.stage) G.stage.size(G.W, G.H);
     drawMapBase();
   }
   function over(html) { const o = G.$("over"); o.innerHTML = `<div class="gover__card" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`; o.hidden = false; const f = o.querySelector("[data-focus]"); if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* fine */ } } }
   function hideOver() { const o = G.$("over"); o.hidden = true; o.innerHTML = ""; }
   const soundBtn = () => `<button type="button" class="btn btn--quiet" data-g="sound" aria-pressed="${Snd.on}">Sound: ${Snd.on ? "on" : "off"}</button>`;
+  const viewLabel = () => "View: " + (G.view === "3d" ? "3D chase" : "top-down");
+  const viewBtn = () => (G.failed3d ? "" : `<button type="button" class="btn" data-g="view">${viewLabel()}</button>`);
   function showReady() {
     const M = G.M, T = G.T, touch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     const best = bestLine();
@@ -347,7 +385,7 @@
     over(`<h2 class="display">Paused</h2>
       <div class="gover__col"><button type="button" class="btn btn--primary btn--big" data-g="resume" data-focus>Carry on</button>
       ${G.T.arena ? "" : `<button type="button" class="btn" data-g="rescue">Put me back on the track</button>`}
-      <button type="button" class="btn" data-g="restart">Start over</button>${soundBtn()}
+      <button type="button" class="btn" data-g="restart">Start over</button>${viewBtn()}${soundBtn()}
       <button type="button" class="btn btn--quiet" data-g="quit">Leave</button></div>`);
   }
   function resume() { if (!G || !G.paused) return; G.paused = false; G.last = 0; hideOver(); unfocus(); }
@@ -359,6 +397,7 @@
     G.raf = requestAnimationFrame(loop);
     if (!G.last) G.last = now;
     let dt = Math.min(0.1, (now - G.last) / 1000); G.last = now;
+    G.fdt = G.paused ? 0 : dt;
     if (G.paused) { draw(); return; }
     const inp = readInput();
     if (G.phase === "count") {
@@ -477,16 +516,18 @@
       const vn = c.vx * nx + c.vy * ny;
       if (vn > 0) { c.vx -= 1.3 * vn * nx; c.vy -= 1.3 * vn * ny; c.vx *= 0.94; c.vy *= 0.94; c.om *= 0.7; hit = Math.max(hit, vn); }
     };
+    const cs = Math.abs(Math.cos(c.th)), sn = Math.abs(Math.sin(c.th));
     if (T.arena) {
-      const m = 1.1;
-      if (c.x > T.hw - m) bounce(1, 0, c.x - (T.hw - m)); else if (c.x < -T.hw + m) bounce(-1, 0, -T.hw + m - c.x);
-      if (c.y > T.hh - m) bounce(0, 1, c.y - (T.hh - m)); else if (c.y < -T.hh + m) bounce(0, -1, -T.hh + m - c.y);
+      const mx = 0.8 + 1.35 * cs, my = 0.8 + 1.35 * sn;                  // nose-on it stops sooner than side-on
+      if (c.x > T.hw - mx) bounce(1, 0, c.x - (T.hw - mx)); else if (c.x < -T.hw + mx) bounce(-1, 0, -T.hw + mx - c.x);
+      if (c.y > T.hh - my) bounce(0, 1, c.y - (T.hh - my)); else if (c.y < -T.hh + my) bounce(0, -1, -T.hh + my - c.y);
       for (const p of T.pillars) {
         const dx = c.x - p[0], dy = c.y - p[1], d = Math.hypot(dx, dy), min = p[2] + 1.15;
         if (d < min && d > 1e-3) bounce(-dx / d, -dy / d, min - d);
       }
     } else {
-      const i = T.nearest(c.x, c.y, hint), off = T.offset(c.x, c.y, i), lim = T.half + T.runoff - 1;
+      const i = T.nearest(c.x, c.y, hint), off = T.offset(c.x, c.y, i);
+      const lim = T.half + T.runoff - 0.95 - 1.3 * Math.abs(-Math.cos(c.th) * T.ty[i] + Math.sin(c.th) * T.tx[i]);
       if (Math.abs(off) > lim) { const s = Math.sign(off); bounce(-T.ty[i] * s, T.tx[i] * s, Math.abs(off) - lim); }
     }
     return hit;
@@ -660,13 +701,42 @@
     cam.zoom += ((1 - 0.34 * clamp(c.speed / 45, 0, 1)) - cam.zoom) * Math.min(1, dt * 2);
   }
 
+  /* where the best lap's car is right now */
+  function ghostAt() {
+    if (!G.ghost || G.phase === "ready" || !G.M.ghost) return null;
+    const g = G.ghost, f = (G.phase === "run" ? G.t - G.lapStart : 0) * 10, i = Math.floor(f), u = f - i, a = i * 3;
+    if (a + 5 >= g.p.length) return null;
+    return { x: (g.p[a] + (g.p[a + 3] - g.p[a]) * u) / 10, y: (g.p[a + 1] + (g.p[a + 4] - g.p[a + 1]) * u) / 10, th: g.p[a + 2] / 100 + wrap(g.p[a + 5] / 100 - g.p[a + 2] / 100) * u, steer: 0 };
+  }
+
+  function draw3d() {
+    const st = G.stage, V = G.cars3, c = G.c, dt = G.fdt || 0;
+    V.me.set(c, c.braking, dt);
+    for (let i = 0; i < G.rivals.length; i++) { const r = G.rivals[i]; if (V.rivals[i]) V.rivals[i].set(r.c, r.inp.brake > 0.1, dt); }
+    const gp = ghostAt();
+    if (gp) {
+      const key = String(G.ghost.look && G.ghost.look.body) + (G.ghost.look && G.ghost.look.color);
+      if (!V.ghost || V.ghostKey !== key) { if (V.ghost) V.ghost.remove(); V.ghost = st.car(G.ghost.look, { ghost: true }); V.ghostKey = key; }
+      V.ghost.set(gp, false, 0);
+    }
+    if (V.ghost) V.ghost.show(!!gp);
+    st.marks(G.marks);
+    st.smokeStart();
+    for (const p of G.smoke) st.puff(p.x, 0.3 + p.life * 1.5, p.y, p.r * 2.5, 0.5 * (1 - p.life / p.max));
+    st.smokeEnd();
+    st.lift(touchUi() ? (st.portrait() ? 0.2 : 0.1) : 0.04);
+    if (G.phase === "ready") st.orbit(c.x, c.y, c.th, performance.now() / 1000);
+    else st.chase(c.x, c.y, G.cam.ang, c.speed, G.shake);
+    st.render();
+  }
+
   function draw() {
+    if (using3d()) { if (G.stage.lost || G.stage.hopeless) no3d(G.stage.hopeless); else return draw3d(); }
     const ctx = G.ctx, T = G.T, W = G.W, H = G.H, cam = G.cam, z = G.base * cam.zoom;
     ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
     ctx.fillStyle = COL.out; ctx.fillRect(0, 0, W, H);
-    const touchUi = G.el.classList.contains("has-touch") || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     const sx = (Math.random() - 0.5) * G.shake * 10, sy = (Math.random() - 0.5) * G.shake * 10;
-    ctx.translate(W / 2 + sx, H * (touchUi ? 0.56 : 0.62) + sy); ctx.scale(z, z); ctx.rotate(-cam.ang - Math.PI / 2); ctx.translate(-cam.x, -cam.y);
+    ctx.translate(W / 2 + sx, H * (touchUi() ? 0.56 : 0.62) + sy); ctx.scale(z, z); ctx.rotate(-cam.ang - Math.PI / 2); ctx.translate(-cam.x, -cam.y);
     ctx.lineJoin = "round"; ctx.lineCap = "butt";
     if (T.arena) {
       ctx.fillStyle = COL.wall; ctx.fillRect(-T.hw - 2.4, -T.hh - 2.4, T.hw * 2 + 4.8, T.hh * 2 + 4.8);
@@ -703,15 +773,8 @@
       const m = G.marks; for (let i = 0; i < m.length; i += 4) { ctx.moveTo(m[i], m[i + 1]); ctx.lineTo(m[i + 2], m[i + 3]); }
       ctx.stroke();
     }
-    // ghost
-    if (G.ghost && G.phase !== "ready" && G.M.ghost) {
-      const g = G.ghost, tl = (G.phase === "run" ? G.t - G.lapStart : 0), f = tl * 10, i = Math.floor(f), u = f - i;
-      if (i * 3 + 5 < g.p.length) {
-        const a = i * 3, x = (g.p[a] + (g.p[a + 3] - g.p[a]) * u) / 10, y = (g.p[a + 1] + (g.p[a + 4] - g.p[a + 1]) * u) / 10;
-        const th = g.p[a + 2] / 100 + wrap(g.p[a + 5] / 100 - g.p[a + 2] / 100) * u;
-        drawCar(ctx, { x, y, th, steer: 0 }, Object.assign({}, g.look, { graphic: "none", wing: "none" }), { alpha: 0.38, ghost: true });
-      }
-    }
+    const gp = ghostAt();
+    if (gp) drawCar(ctx, gp, Object.assign({}, G.ghost.look, { graphic: "none", wing: "none" }), { alpha: 0.38, ghost: true });
     for (const r of G.rivals) drawCar(ctx, r.c, r.look, { brake: r.inp.brake > 0.1 });
     drawCar(ctx, G.c, G.look, { brake: G.c.braking });
     for (const p of G.smoke) { const a = 0.3 * (1 - p.life / p.max); ctx.fillStyle = `rgba(236,236,232,${a.toFixed(3)})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill(); }
@@ -768,6 +831,7 @@
     if (!G) return;
     G.alive = false; cancelAnimationFrame(G.raf);
     G.off.forEach((f) => { try { f(); } catch (e) { /* fine */ } });
+    if (G.stage) { try { G.stage.dispose(); } catch (e) { /* fine */ } }
     Snd.close();
     G = null;
   }

@@ -387,6 +387,7 @@
     "drive-car"(el) { DG.game.setPref("car", el.dataset.id); refresh(); },
     "drive-track"(el) { DG.game.setPref("track", el.dataset.id); refresh(); },
     "drive-diff"(el) { DG.game.setPref("diff", el.dataset.id); refresh(); },
+    "drive-view"(el) { DG.game.setPref("view", el.dataset.id === "top" ? "top" : "3d"); refresh(); },
     "drive-this"() { const c = curCar(); if (!c) return; DG.game.setPref("car", c.id); go({ view: "drive", pushed: true }); },
     "drive-go"(el) {
       const ch = DG.ui.driveChoice(); if (!ch.car) return;

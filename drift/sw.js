@@ -1,9 +1,10 @@
 /* Offline app shell. Everything the app needs is in this folder, so once it has
    been opened it works with no signal. Bump CACHE when app files change. */
-const CACHE = "driftgarage-v2";
+const CACHE = "driftgarage-v3";
 const SHELL = [
   "./", "./index.html", "./manifest.webmanifest", "./styles.css",
-  "./js/carart.js", "./js/store.js", "./js/cloud.js", "./js/tracks.js", "./js/sim.js", "./js/game.js", "./js/drag.js", "./js/ui.js", "./js/app.js",
+  "./js/carart.js", "./js/store.js", "./js/cloud.js", "./js/tracks.js", "./js/sim.js", "./js/view3d.js", "./js/game.js", "./js/drag.js", "./js/ui.js", "./js/app.js",
+  "./vendor/three.min.js",
   "./fonts/barlow-latin-400-normal.woff2", "./fonts/barlow-latin-500-normal.woff2", "./fonts/barlow-latin-600-normal.woff2",
   "./fonts/barlow-condensed-latin-600-normal.woff2", "./fonts/barlow-condensed-latin-700-normal.woff2",
   "./fonts/barlow-condensed-latin-700-italic.woff2", "./fonts/barlow-condensed-latin-800-italic.woff2",

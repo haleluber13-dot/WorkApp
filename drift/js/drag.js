@@ -1,12 +1,13 @@
 /* Drift Garage — the drag strip.
-   Seen from the side, with the same drawings the garage uses. Hold the button
-   to stage, let go on green, then tap it to change gear when the needle is in
-   the green. Reaction and shift timing are yours; the rest is the car. */
+   Hold the button to stage, let go on green, then tap it to change gear when
+   the needle is in the green. Reaction and shift timing are yours; the rest is
+   the car. Drawn in 3D from behind the car, or from the side with the garage
+   drawings when the top-down view is chosen or 3D cannot run. */
 (function () {
   "use strict";
   const DG = window.DG, SIM = DG.sim, esc = DG.esc;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const DT = 1 / 120, LEN = 400, TAU = Math.PI * 2;
+  const DT = 1 / 120, LEN = 400, TAU = Math.PI * 2, LANE = 2.5;
   const RIVAL = { easy: { mul: 0.9, rt: 0.5, shift: 0.86 }, med: { mul: 0.97, rt: 0.36, shift: 0.9 }, hard: { mul: 1.03, rt: 0.24, shift: 0.95 } };
   const RLOOK = { body: "sedan", color: "#1d6fd6", accent: "#f3f3ef", wing: "gt", graphic: "stripe", wheel: "#e9e9e4" };
   let D = null;
@@ -30,6 +31,7 @@
     const Snd = DG.game.Snd; Snd.on = DG.game.prefs().sound;
     el.innerHTML = `
       <canvas class="play__cv" aria-label="Drag race, 400 metres"></canvas>
+      <canvas class="play__gl" aria-label="Drag race, 400 metres" hidden></canvas>
       <div class="hud">
         <button type="button" class="hud__pause" data-g="pause" aria-label="Pause">❚❚</button>
         <div class="hud__top" id="hud-top"></div>
@@ -45,14 +47,65 @@
       <div class="gover" id="over" hidden></div>`;
     const cv = el.querySelector(".play__cv");
     D = {
-      el, cv, ctx: cv.getContext("2d"), route, car, tune, hooks: hooks || {}, Snd,
+      el, cv, gl: el.querySelector(".play__gl"), view: DG.game.prefs().view, stage: null, lit: [0, false, false], ax: 0, rax: 0, pv: 0, rpv: 0,
+      ctx: cv.getContext("2d"), route, car, tune, hooks: hooks || {}, Snd,
       S: SIM.setup(car, tune), diff: RIVAL[route.diff] ? route.diff : "med",
       img: carImage(car.look), rimg: carImage(RLOOK), wh: wheelsOf(car.look), rwh: wheelsOf(RLOOK),
       $: (id) => el.querySelector("#" + id), off: [], alive: true, raf: 0, last: 0, acc: 0, frame: 0, held: false
     };
     D.RS = SIM.setup({ power: D.S.hp0, weight: D.S.mass, drive: D.S.drive }, tune);
     reset(); listen(); fit(); showReady();
+    if (D.view === "3d") start3d();
     D.raf = requestAnimationFrame(loop);
+  }
+
+  /* ---------- the 3D view, with the side view as the fallback ---------- */
+  function start3d() {
+    const me = D, V = DG.v3;
+    if (!V) return no3d(false);
+    if (me.stage) { show3d(true); return; }
+    if (me.loading3d) return;
+    me.loading3d = true;
+    V.load().then(() => {
+      me.loading3d = false;
+      if (D !== me || !me.alive || me.view !== "3d") return;
+      const st = V.create(me.gl);
+      st.strip(LEN);
+      me.cars3 = { me: st.car(me.car.look), them: st.car(RLOOK) };
+      me.stage = st; st.lights.apply(st, me.lit); show3d(true);
+    }).catch(() => { me.loading3d = false; if (D === me) no3d(false); });
+  }
+  function show3d(on) { D.gl.hidden = !on; D.cv.hidden = on; fit(); }
+  function no3d(slow) {
+    if (D.stage) { try { D.stage.dispose(); } catch (e) { /* fine */ } D.stage = null; }
+    D.view = "top"; D.failed3d = true; show3d(false);
+    if (slow) DG.game.setPref("view", "top");
+    say(slow ? "3D is too slow on this device, so this is the side view" : "The 3D view cannot run here, so this is the side view", 3.5);
+  }
+  function setView(v) {
+    if (D.failed3d) return;
+    D.view = v; DG.game.setPref("view", v);
+    if (v === "3d") start3d(); else show3d(false);
+  }
+  const viewLabel = () => "View: " + (D.view === "3d" ? "3D chase" : "side-on");
+  function draw3d() {
+    const st = D.stage, me = D.me, them = D.them, dt = D.fdt || 0, C = D.cars3;
+    if (dt > 0) {
+      D.ax += (clamp((me.v - D.pv) / dt, -12, 14) - D.ax) * 0.2; D.pv = me.v;
+      D.rax += (clamp((them.v - D.rpv) / dt, -12, 14) - D.rax) * 0.2; D.rpv = them.v;
+    }
+    // the nose sits on the line, so the car itself is a little behind it
+    C.me.set({ x: me.x - 2.3, y: LANE, th: 0, steer: 0, u: me.v, wheel: me.v * (1 + me.spin * 1.5), om: 0, ax: D.ax }, D.meDone != null && me.v > 2, dt);
+    C.them.set({ x: them.x - 2.3, y: -LANE, th: 0, steer: 0, u: them.v, wheel: them.v, om: 0, ax: D.rax }, D.themDone != null && them.v > 2, dt);
+    st.smokeStart();
+    D.smoke.forEach((p, i) => st.puff(p.x + 0.1, 0.3 - p.y, LANE + (i % 2 ? 0.76 : -0.76), p.r * 2.4, 0.5 * (1 - p.life / p.max)));
+    st.smokeEnd();
+    // the pad covers the bottom of the screen, or the right of it on a phone held sideways
+    const port = st.portrait(), beside = !port && D.H < 500, k = clamp(me.v / 60, 0, 1);
+    st.lift(beside ? 0.05 : 0.3);
+    if (beside) st.look(me.x - 9.6 - 1.2 * k, 2.6, LANE * 1.1, me.x + 16, 0.9, LANE * 2.5, 56 + 9 * k);
+    else st.look(me.x - 2.3 - (port ? 11.5 : 8.2) - 1.2 * k, port ? 4 : 2.8, LANE * 0.3, me.x + 16, 0.9, 0, (port ? 70 : 54) + 9 * k);
+    st.render();
   }
 
   function reset() {
@@ -68,6 +121,7 @@
     b.classList.toggle("is-shift", D.phase === "run");
   }
   function lights(n, green, red) {
+    D.lit = [n, !!green, !!red]; if (D.stage) D.stage.lights(n, !!green, !!red);
     const t = D.$("tree"); if (!t) return;
     Array.prototype.forEach.call(t.children, (c, i) => { c.className = (i === 3 ? "tree__go " : "") + (i < 3 && i < n && !green ? "is-on" : "") + (i === 3 && green ? " is-on" : "") + (i === 3 && red ? " is-red" : ""); });
   }
@@ -117,6 +171,7 @@
       if (a === "pause") pause(); else if (a === "resume") resume(); else if (a === "start") begin();
       else if (a === "again" || a === "restart") { hideOver(); reset(); begin(); }
       else if (a === "sound") { D.Snd.on = !D.Snd.on; DG.game.setPref("sound", D.Snd.on); if (D.Snd.on) D.Snd.init(); else D.Snd.quiet(); x.textContent = "Sound: " + (D.Snd.on ? "on" : "off"); x.setAttribute("aria-pressed", D.Snd.on); }
+      else if (a === "view") { setView(D.view === "3d" ? "top" : "3d"); x.textContent = viewLabel(); }
       else if (a === "log") addToLog(x);
       else if (a === "quit") { if (D.hooks.onQuit) D.hooks.onQuit(); }
     });
@@ -127,6 +182,7 @@
     const r = D.el.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
     D.W = Math.max(200, r.width); D.H = Math.max(200, r.height); D.dpr = dpr;
     D.cv.width = Math.round(D.W * dpr); D.cv.height = Math.round(D.H * dpr);
+    if (D.stage) D.stage.size(D.W, D.H);
   }
   function over(html) { const o = D.$("over"); o.innerHTML = `<div class="gover__card" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`; o.hidden = false; const f = o.querySelector("[data-focus]"); if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* fine */ } } }
   function hideOver() { const o = D.$("over"); o.hidden = true; o.innerHTML = ""; }
@@ -151,7 +207,7 @@
     if (!D || D.paused) return;
     D.paused = true; D.Snd.quiet(); if (D.held) { D.held = false; if (D.phase === "armed") { D.phase = "stage"; D.green = null; D.lights = 0; lights(0); } label(); }
     over(`<h2 class="display">Paused</h2><div class="gover__col"><button type="button" class="btn btn--primary btn--big" data-g="resume" data-focus>Carry on</button>
-      <button type="button" class="btn" data-g="restart">Start over</button>${soundBtn()}<button type="button" class="btn btn--quiet" data-g="quit">Leave</button></div>`);
+      <button type="button" class="btn" data-g="restart">Start over</button>${D.failed3d ? "" : `<button type="button" class="btn" data-g="view">${viewLabel()}</button>`}${soundBtn()}<button type="button" class="btn btn--quiet" data-g="quit">Leave</button></div>`);
   }
   function resume() { if (!D || !D.paused) return; D.paused = false; D.last = 0; hideOver(); unfocus(); }
 
@@ -160,6 +216,7 @@
     D.raf = requestAnimationFrame(loop);
     if (!D.last) D.last = now;
     const dt = Math.min(0.1, (now - D.last) / 1000); D.last = now;
+    D.fdt = D.paused ? 0 : dt;
     if (D.paused) { draw(); return; }
     D.acc += dt; let n = 0;
     while (D.acc >= DT && n < 14) { tick(); D.acc -= DT; n++; }
@@ -244,6 +301,7 @@
   }
 
   function draw() {
+    if (D.stage && D.view === "3d") { if (D.stage.lost || D.stage.hopeless) no3d(D.stage.hopeless); else return draw3d(); }
     const ctx = D.ctx, W = D.W, H = D.H, me = D.me, them = D.them;
     ctx.setTransform(D.dpr, 0, 0, D.dpr, 0, 0);
     const carW = Math.min(W * 0.5, H * 0.45), ppm = carW / 5, carH = carW * 158 / 420;
@@ -310,6 +368,7 @@
     if (!D) return;
     D.alive = false; cancelAnimationFrame(D.raf);
     D.off.forEach((f) => { try { f(); } catch (e) { /* fine */ } });
+    if (D.stage) { try { D.stage.dispose(); } catch (e) { /* fine */ } }
     D.Snd.close(); D = null;
   }
 
