@@ -80,7 +80,9 @@
     if (D.stage) { try { D.stage.dispose(); } catch (e) { /* fine */ } D.stage = null; }
     D.view = "top"; D.failed3d = true; show3d(false);
     if (slow) DG.game.setPref("view", "top");
-    say(slow ? "3D is too slow on this device, so this is the side view" : "The 3D view cannot run here, so this is the side view", 3.5);
+    const text = slow ? "3D is too slow on this device, so this is the side view" : "The 3D view cannot run here, so this is the side view";
+    D.note3d = text + ".";
+    if (D.phase === "ready") showReady(); else say(text, 3.5);   // the start card would cover a message on the strip
   }
   function setView(v) {
     if (D.failed3d) return;
@@ -193,6 +195,7 @@
       <p>Hold the big button to stage. Let go the moment the light turns green, then tap it to change gear while the needle is in the green band.</p>
       <p class="gover__meta">${esc(D.car.name)}${D.tune ? " · " + esc(D.tune.name) : ""} · ${esc(DG.game.DIFF[D.diff].name)} rival</p>
       ${best ? `<p class="gover__meta">Your best: <b class="num">${best.v.toFixed(2)} s</b></p>` : ""}
+      ${D.note3d ? `<p class="gover__meta" data-note3d>${esc(D.note3d)}</p>` : ""}
       <p class="hint">On a keyboard, hold and release Space, then press it to shift.</p>
       <div class="gover__row"><button type="button" class="btn btn--primary btn--big" data-g="start" data-focus>Start</button></div>
       <div class="gover__row">${soundBtn()}<button type="button" class="btn btn--quiet" data-g="quit">Back</button></div>`);

@@ -223,7 +223,9 @@
     if (G.stage) { try { G.stage.dispose(); } catch (e) { /* fine */ } G.stage = null; }
     G.view = "top"; G.failed3d = true; show3d(false);
     if (slow) setPref("view", "top");                 // do not put this phone through it again; the Drive screen can switch back
-    say(slow ? "3D is too slow on this device, so the view is now top-down" : "The 3D view cannot run here, so this is the top view", 3.5);
+    const text = slow ? "3D is too slow on this device, so the view is now top-down" : "The 3D view cannot run here, so this is the top view";
+    G.note3d = text + ".";
+    if (G.phase === "ready") showReady(); else say(text, 3.5);   // the start card would cover a message on the track
   }
   function setView(v) {
     if (G.failed3d) return;
@@ -367,6 +369,7 @@
       <p>${esc(M.blurb)}</p>
       <p class="gover__meta">${esc(G.car.name)}${G.tune ? " · " + esc(G.tune.name) : ""}${M.rivals ? " · " + DIFF[G.diff].name + " rivals" : ""}</p>
       ${best ? `<p class="gover__meta">Your best: <b>${best}</b></p>` : ""}
+      ${G.note3d ? `<p class="gover__meta" data-note3d>${esc(G.note3d)}</p>` : ""}
       <p class="hint">${touch ? "Left thumb slides to steer. Right thumb has gas, brake and the e-brake." : "Arrow keys or WASD to drive. Space is the e-brake, P pauses" + (T.arena ? "." : ", R puts you back on the track.")} Keep the gas in and steer into a corner to slide; ease the steering to hold it.</p>
       <div class="gover__row"><button type="button" class="btn btn--primary btn--big" data-g="start" data-focus>Start</button></div>
       <div class="gover__row">${soundBtn()}<button type="button" class="btn btn--quiet" data-g="quit">Back</button></div>`);
