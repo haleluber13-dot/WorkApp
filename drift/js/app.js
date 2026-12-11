@@ -21,8 +21,10 @@
   const route = () => routeLayer().route;
   const topIsSheet = () => layers.length && !!layers[layers.length - 1].sheet;
 
+  function stopGames() { if (DG.game) DG.game.stop(); if (DG.drag) DG.drag.stop(); }
   function render(opts) {
     const r = route();
+    stopGames();
     const scroll = opts && opts.keep ? viewEl.scrollTop : (opts && opts.scroll) || 0;
     barEl.innerHTML = V.appbar(r);
     const t = V.tabs(r);
@@ -32,6 +34,10 @@
     viewEl.scrollTop = scroll;
     document.body.dataset.view = r.view;
     stale = false;
+    if (r.view === "play") {
+      const el = $("play"), hooks = { onQuit: back };
+      if (r.mode === "drag") DG.drag.mount(el, r, hooks); else DG.game.mount(el, r, hooks);
+    }
   }
   const refresh = () => render({ keep: true });
   /* Redraw after switching a tab inside a page: stay put, but never deeper than the tab strip. */
@@ -378,6 +384,15 @@
     "sheet-menu"(el) { const it = sheetOpts && sheetOpts.items && sheetOpts.items[+el.dataset.i]; closeSheet(); if (it) it.run(); },
     "sheet-copy"() { const t = sheetOpts && sheetOpts.text; const ta = $("sheet-text"); if (ta) { try { ta.select(); } catch (e) { /* fine */ } } try { navigator.clipboard.writeText(t || "").then(() => toast("Copied"), () => toast("Select the text and copy it yourself")); } catch (e) { toast("Select the text and copy it yourself"); } },
 
+    "drive-car"(el) { DG.game.setPref("car", el.dataset.id); refresh(); },
+    "drive-track"(el) { DG.game.setPref("track", el.dataset.id); refresh(); },
+    "drive-diff"(el) { DG.game.setPref("diff", el.dataset.id); refresh(); },
+    "drive-this"() { const c = curCar(); if (!c) return; DG.game.setPref("car", c.id); go({ view: "drive", pushed: true }); },
+    "drive-go"(el) {
+      const ch = DG.ui.driveChoice(); if (!ch.car) return;
+      go({ view: "play", mode: el.dataset.mode, track: ch.p.track, diff: ch.p.diff, car: ch.car.id, tune: ch.tune ? ch.tune.id : "" });
+    },
+
     "open-car"(el) { go({ view: "car", id: el.dataset.id, tab: "tunes" }); },
     "new-car"() { carForm(null); },
     "edit-car"() { const c = curCar(); if (c) carForm(c); },
@@ -503,6 +518,8 @@
     else if (on === "look-range" || on === "look-number") { if (c) DG.saveCar(c); }
     else if (on === "look-color") { if (c) { DG.saveCar(c); refresh(); } }
     else if (on === "tune-notes") flushNotes();
+    else if (on === "drive-tune") { const ch = DG.ui.driveChoice(); if (ch.car) { const t = ch.p.tunes; t[ch.car.id] = el.value; DG.game.setPref("tunes", t); refresh(); } }
+    else if (on === "drive-sound") { DG.game.setPref("sound", el.checked); }
     else if (on === "cmp") { route()[el.dataset.k] = el.value; refresh(); }
     else if (on === "cmp-diff") { route().diff = el.checked; refresh(); }
     else if (on === "fld-on") {
@@ -539,6 +556,7 @@
   /* Something arrived from the account (another device). Redraw, unless the
      person is typing: then wait for them to finish. */
   DG.on((what) => {
+    if (route().view === "play") { stale = true; return; }                 // never redraw under someone who is driving
     const a = document.activeElement;
     const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "range";
     if (what === "status") { if (route().view === "settings" && !typing && !topIsSheet()) refresh(); return; }
@@ -554,6 +572,7 @@
       if (r.view === "car" && DG.car(r.id)) layers.push({ route: r });
       else if (r.view === "tune" && DG.tune(DG.car(r.id), r.tune)) layers.push({ route: { view: "car", id: r.id, tab: "tunes" } }, { route: r });
       else if (r.view === "compare" || r.view === "settings") layers = [{ route: r }];
+      else if (r.view === "drive" || r.view === "play") layers = [{ route: { view: "drive" } }];
     }
     if (useHistory) {
       try { history.replaceState({ d: 0 }, ""); for (let i = 1; i < layers.length; i++) history.pushState({ d: i }, ""); } catch (e) { /* stay in-page */ }

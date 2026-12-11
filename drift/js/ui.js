@@ -15,7 +15,8 @@
     up: '<path d="M6 14l6-6 6 6"/>', down: '<path d="M6 10l6 6 6-6"/>',
     chev: '<path d="M9 5l7 7-7 7"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
-    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'
+    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    drive: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 14v6.5M10.2 11.2L3.8 9.4M13.8 11.2l6.4-1.8"/>'
   };
   const icon = (n, cls) => `<svg class="ic ${cls || ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[n]}</svg>`;
 
@@ -41,6 +42,7 @@
 
   /* ---------- top bar and bottom tabs ---------- */
   function appbar(route) {
+    if (route.view === "play") return "";
     if (route.view === "car" || route.view === "tune") {
       const car = DG.car(route.id);
       const backTo = route.view === "tune" && car ? car.name : "Garage";
@@ -53,9 +55,9 @@
     return `<span class="brand"><b>Drift</b> Garage</span><span class="grow"></span><claude-share></claude-share>`;
   }
   function tabs(route) {
-    if (route.view === "car" || route.view === "tune" || route.pushed) return "";
+    if (route.view === "car" || route.view === "tune" || route.view === "play" || route.pushed) return "";
     const t = (v, label, ic) => `<button class="tab ${route.view === v ? "is-on" : ""}" data-act="nav" data-view="${v}" ${route.view === v ? 'aria-current="page"' : ""}>${icon(ic)}<span>${label}</span></button>`;
-    return t("garage", "Garage", "garage") + t("compare", "Compare", "compare") + t("settings", "Settings", "settings");
+    return t("garage", "Garage", "garage") + t("drive", "Drive", "drive") + t("compare", "Compare", "compare") + t("settings", "Settings", "settings");
   }
 
   /* ---------- garage ---------- */
@@ -227,7 +229,7 @@
       <header class="carhead">
         <div><h1 class="display">${esc(c.name)}</h1>
           <p class="sub">${esc([c.base, c.drive].filter(Boolean).join(" · ") || "Add the base car and specs")}${c.example ? ' <span class="pill">Example</span>' : ""}</p></div>
-        <button class="btn btn--small" data-act="edit-car">${icon("edit")}Details</button>
+        <span class="carhead__acts"><button class="btn btn--small" data-act="edit-car">${icon("edit")}Details</button><button class="btn btn--small btn--primary" data-act="drive-this">${icon("drive")}Drive</button></span>
       </header>
       ${specList(c, true)}
       ${c.notes ? `<p class="carnotes">${esc(c.notes)}</p>` : ""}
@@ -425,6 +427,64 @@
     return lines.join("\n");
   }
 
-  DG.views = { appbar, tabs, garage, garageCards, car, tune, compare, settings };
-  DG.ui = { icon, plate, stanceWord, tuneText, allTunes, PAINTS };
+  /* ---------- drive: pick a car, a place and an event ---------- */
+  function driveChoice() {
+    const cars = DG.state.cars, p = DG.game.prefs();
+    const car = DG.car(p.car) || cars.find((c) => c.fav) || cars[0] || null;
+    const tune = car ? (p.tunes[car.id] === "none" ? null : DG.tune(car, p.tunes[car.id]) || car.tunes.find((t) => t.inUse) || car.tunes[0] || null) : null;
+    return { p, car, tune };
+  }
+  function drive(route) {
+    const cars = DG.state.cars;
+    if (!cars.length) return `<div class="page"><h1 class="display">Drive</h1><div class="empty"><h2>No car to drive yet</h2><p>Build one in the garage, then bring it here.</p><button class="btn btn--primary" data-act="nav" data-view="garage">Go to the garage</button></div></div>`;
+    const { p, car, tune } = driveChoice();
+    const G = DG.game, S = DG.sim.setup(car, tune), fig = DG.sim.figures(S), best = car.best || {};
+    const T = DG.tracks.DEFS, trackName = T[p.track].name, diffName = G.DIFF[p.diff].name;
+    const perTonne = S.hp / (S.mass / 1000);
+    const feel = S.drive === "RWD"
+      ? (perTonne > 260 ? "Enough power to slide on the throttle. Steer in, stay on the gas, and ease the steering to hold the angle." : "Not much power to break the rear tires loose. Flick it in with the e-brake to start a slide.")
+      : S.drive === "AWD" ? "All four wheels pull, so it grips hard and fires out of corners. Slides are short and need the e-brake."
+      : "The front wheels pull it straight. Quick and tidy, and the e-brake swings the tail round.";
+    const guessed = [!car.power && "300 hp", !car.weight && "1,250 kg", !car.drive && "rear-wheel drive"].filter(Boolean);
+    const b = (key, kind) => {
+      const r = best[key]; if (!r) return "";
+      return `<span class="row__best num">${kind === "time" ? G.fmtTime(r.v) : kind === "race" ? G.ordinal(r.pos) + " · " + G.fmtTime(r.t) : kind === "drag" ? r.v.toFixed(2) + " s" : G.fmtInt(r.v)}</span>`;
+    };
+    const ev = (mode, title, sub, bestHtml) => `<button class="row row--event" data-act="drive-go" data-mode="${mode}"><span class="row__main"><span class="row__title">${title}</span><span class="row__sub">${sub}</span></span>${bestHtml || ""}${icon("chev", "row__chev")}</button>`;
+    return `<div class="page page--drive">
+      <h1 class="display">Drive</h1>
+      <div class="chips" role="group" aria-label="Car to drive">${cars.map((c) => `<button class="chip ${c.id === car.id ? "is-on" : ""}" data-act="drive-car" data-id="${esc(c.id)}" aria-pressed="${c.id === car.id}">${esc(c.name)}</button>`).join("")}</div>
+      <div class="hero">${plate(car, "plate--drive")}</div>
+      <dl class="specs">
+        <div><dt>0–100</dt><dd>${fig.t100 ? fig.t100.toFixed(1) : "–"}<i>s</i></dd></div>
+        <div><dt>Top speed</dt><dd>${Math.round(fig.top)}<i>km/h</i></dd></div>
+        <div><dt>Per tonne</dt><dd>${Math.round(perTonne)}<i>hp</i></dd></div>
+        <div><dt>Drive</dt><dd>${esc(S.drive)}</dd></div>
+      </dl>
+      <p class="hint">${feel}${guessed.length ? ` This car's details are missing some specs, so it drives as ${guessed.join(", ")}.` : ""}</p>
+      <label class="field"><span>Tune to drive on</span>
+        <select class="input input--select" data-on="drive-tune" id="drive-tune">${car.tunes.map((t) => `<option value="${esc(t.id)}" ${tune && tune.id === t.id ? "selected" : ""}>${esc(t.name)}${t.track ? " · " + esc(t.track) : ""}</option>`).join("")}<option value="none" ${tune ? "" : "selected"}>No tune (middle-of-the-road settings)</option></select>
+        <small>Pressure, camber, toe, ride height, springs, steering lock, caster, brake bias, diff, gearing, boost and rev limit all change how it drives here.</small></label>
+
+      <section class="panel">
+        <h2 class="panel__h">Events</h2>
+        <div class="pick"><span class="pick__l" id="pick-track">Circuit</span><div class="opts" role="group" aria-labelledby="pick-track">${DG.tracks.CIRCUITS.map((id) => `<button class="chip ${p.track === id ? "is-on" : ""}" data-act="drive-track" data-id="${id}" aria-pressed="${p.track === id}">${esc(T[id].name)}</button>`).join("")}</div></div>
+        <p class="hint">${esc(T[p.track].blurb)}</p>
+        <div class="pick"><span class="pick__l" id="pick-diff">Rivals</span><div class="opts" role="group" aria-labelledby="pick-diff">${Object.keys(G.DIFF).map((id) => `<button class="chip ${p.diff === id ? "is-on" : ""}" data-act="drive-diff" data-id="${id}" aria-pressed="${p.diff === id}">${G.DIFF[id].name}</button>`).join("")}</div></div>
+        <div class="list">
+          ${ev("free", "Free drift", "The Lot · 90 seconds, link slides for a multiplier", b("free"))}
+          ${ev("drift", "Drift run", esc(trackName) + " · two scored laps, zones count double", b("drift:" + p.track))}
+          ${ev("race", "Circuit race", esc(trackName) + " · three laps against three " + diffName.toLowerCase() + " rivals", b("race:" + p.track + ":" + p.diff, "race"))}
+          ${ev("time", "Time attack", esc(trackName) + " · three laps against your own ghost", b("time:" + p.track, "time"))}
+          ${ev("drag", "Drag race", "The Strip · 400 m, reaction and shift timing, " + diffName.toLowerCase() + " rival", b("drag", "drag"))}
+        </div>
+        <div class="row row--plain"><label class="row__main" for="drive-sound"><span class="row__title">Sound</span><span class="row__sub">Engine and tire noise while you drive</span></label><label class="switch"><input type="checkbox" id="drive-sound" data-on="drive-sound" ${p.sound ? "checked" : ""}><span></span></label></div>
+      </section>
+      <section class="panel panel--quiet"><p class="hint">Driving here is Drift Garage's own game. The handling comes from this app's model of your car and tune, so a setup that feels right here is not a prediction of how it will behave in the game you play. Records are kept per car.</p></section>
+    </div>`;
+  }
+  function play() { return `<div class="play" id="play"></div>`; }
+
+  DG.views = { appbar, tabs, garage, garageCards, car, tune, compare, settings, drive, play };
+  DG.ui = { icon, plate, stanceWord, tuneText, allTunes, PAINTS, driveChoice };
 })();

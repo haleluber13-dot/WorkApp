@@ -129,8 +129,10 @@ assets/icons/            app icons
   keep a garage of your own cars, list the parts fitted and still to buy, design each
   car's look in a paint booth, and write tune sheets (pressures, camber, suspension,
   gearing) that you can compare side by side. The tune sheet's fields are editable so
-  it can match any game's tuning screen. Offline, installable, backups and share
-  codes. Not connected to any game. Live at `/drift/`.
+  it can match any game's tuning screen. A Drive tab lets you take each car out in the
+  app's own top-down driving game: free drift, a scored drift run, a race against
+  rivals, time attack with a ghost, and a drag strip. Offline, installable, backups and
+  share codes. Not connected to any game. Live at `/drift/`.
 - **🌊 OlaKai** — `olakai/` — live surf cams.
 
 ## Publish a shareable link (GitHub Pages)

@@ -145,6 +145,7 @@
     c.tunes.forEach((t) => { t.id = String(t.id || uid()); t.name = String(t.name || "Tune"); t.values = t.values && typeof t.values === "object" ? t.values : {}; });
     c.log = Array.isArray(c.log) ? c.log.filter((l) => l && typeof l === "object") : [];
     c.log.forEach((l) => { l.id = String(l.id || uid()); });
+    c.best = c.best && typeof c.best === "object" && !Array.isArray(c.best) ? c.best : {};   // records from the Drive screen
     c.created = +c.created || now(); c.updated = +c.updated || now();
     return c;
   }

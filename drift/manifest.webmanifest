@@ -1,7 +1,7 @@
 {
   "name": "Drift Garage",
   "short_name": "Drift Garage",
-  "description": "Plan your drift cars: parts, paint and tune sheets for every track.",
+  "description": "Plan your drift cars: parts, paint and tune sheets for every track. Then drive them.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
